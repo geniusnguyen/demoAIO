@@ -1,0 +1,55 @@
+1. Ý tưởng 
+
+- Nhận dạng dựa trên chuỗi 5 frame liên tiếp, không xử lý ảnh đơn lẻ
+- Khai thác thông tin thời gian để bù mờ, lóa, nhiễu giữa các frame
+- Giả lập LR từ HR trong train để học đặc trưng bền vững (robust)
+
+2. Workflow:
+
+A. Data Pipeline
+
+- Dữ liệu tổ chức theo track (LR + HR)
+- Chuẩn hóa mỗi track thành 5 ảnh (lặp hoặc cắt)
+- 50% dùng HR → degradation → LR giả lập (data augmentation mạnh)
+- Resize: 32×128 (H×W)
+- Normalize: [-1, 1]
+
+
+B. Kiến trúc mô hình
+
+CNN Backbone
+
+  - Input: [B, 5, 3, 32, 128]
+  - CNN dùng chung cho 5 frame
+  - Giảm Height → 1, giữ Width
+  - Output mỗi frame: [512, 1, W]
+
+Attention Fusion (Temporal)
+
+  - Học trọng số tin cậy cho từng frame
+  - Softmax theo trục thời gian
+  - Weighted sum → 1 feature map hợp nhất
+
+BiLSTM
+
+  - 2 lớp, hai chiều
+  - Học quan hệ tuần tự ký tự
+
+CTC Head
+
+  - Fully Connected
+  - Xuất xác suất ký tự + blank
+
+
+C. Training & Loss
+
+- Loss: CTCLoss (alignment-free OCR)
+- Optimizer: AdamW + OneCycleLR
+- Mixed Precision (FP16, autocast) để tiết kiệm bộ nhớ, tăng tốc train
+
+Problems:
+-> Backbone CNN hiện tại khá đơn giản (VGG-style tự xây dựng). Có thể thay bằng ResNet hoặc MobileNet?
+
+-> Kích thước ảnh 32x128 có thể hơi nhỏ cho các biển số phức tạp?.
+
+-> Chưa có module Super-Resolution (Siêu phân giải) thực sự, chỉ là data augmentation
